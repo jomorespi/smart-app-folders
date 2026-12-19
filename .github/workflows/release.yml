@@ -17,10 +17,11 @@ jobs:
 
       - name: Build extension package
         run: |
+          sudo apt-get update
+          sudo apt-get install --yes libglib2.0-bin zip
           glib-compile-schemas schemas
-          gnome-extensions pack --force \
-            --extra-source=categoryFolders.js \
-            --schema=schemas/org.gnome.shell.extensions.smart-app-folders.gschema.xml .
+          zip -r "smart-app-folders@jomorespi.shell-extension.zip" \
+            metadata.json categoryFolders.js extension.js prefs.js stylesheet.css schemas/
 
       - name: Create GitHub release
         env:
