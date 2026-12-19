@@ -4,8 +4,8 @@ Smart App Folders automatically groups applications in the GNOME app grid into
 native folders based on the categories declared in their desktop application
 files.
 
-**The extension was created with the assistance of AI tools. It has only been
-tested on Ubuntu 26 with GNOME Shell 50**. Other GNOME Shell versions and
+**The code was written entirely by AI tools. The extension has only been tested
+on Ubuntu 26 with GNOME Shell 50**. Other GNOME Shell versions and
 distributions have not been tested; the extension currently declares support
 for GNOME Shell 50 only.
 
@@ -24,50 +24,75 @@ Applications without a matching selected category remain in the app grid.
 
 ## Installation
 
+**Choose one of the following methods**. The extension currently supports GNOME
+Shell 50.
+
 ### Install from a source checkout
 
-Clone this repository:
+1. Clone the repository and enter the project directory:
 
-```sh
-git clone https://github.com/jomorespi/smart-app-folders.git
-cd smart-app-folders
-```
+   ```sh
+   git clone https://github.com/jomorespi/smart-app-folders.git
+   cd smart-app-folders
+   ```
 
-Install the extension in your user account and compile its GSettings schema:
+2. Copy the extension files to your user extensions directory:
 
-```sh
-EXTENSION_DIR="$HOME/.local/share/gnome-shell/extensions/smart-app-folders@jomorespi"
-mkdir -p "$EXTENSION_DIR"
-cp -a categoryFolders.js extension.js metadata.json prefs.js stylesheet.css schemas "$EXTENSION_DIR/"
-glib-compile-schemas "$EXTENSION_DIR/schemas"
-```
+   ```sh
+   EXTENSION_DIR="$HOME/.local/share/gnome-shell/extensions/smart-app-folders@jomorespi"
+   mkdir -p "$EXTENSION_DIR"
+   cp -a categoryFolders.js extension.js metadata.json prefs.js stylesheet.css schemas "$EXTENSION_DIR/"
+   ```
 
-Enable it:
+3. Compile the GSettings schema:
 
-```sh
-gnome-extensions enable smart-app-folders@jomorespi
-```
+   ```sh
+   glib-compile-schemas "$EXTENSION_DIR/schemas"
+   ```
 
-If GNOME does not detect the extension, log out and back in, then check that it
-appears in:
+4. Enable the extension:
 
-```sh
-gnome-extensions list
-```
+   ```sh
+   gnome-extensions enable smart-app-folders@jomorespi
+   ```
+
+5. If GNOME does not detect the extension immediately, log out and back in.
+   You can then verify that it is installed and enabled with:
+
+   ```sh
+   gnome-extensions info smart-app-folders@jomorespi
+   ```
 
 ### Install a packaged extension
 
-From the repository directory, create and install a GNOME extension bundle:
+1. Clone the repository and enter the project directory:
 
-```sh
-glib-compile-schemas schemas
-gnome-extensions pack --force \
-  --schema=schemas/org.gnome.shell.extensions.smart-app-folders.gschema.xml .
-gnome-extensions install --force smart-app-folders@jomorespi.shell-extension.zip
-gnome-extensions enable smart-app-folders@jomorespi
-```
+   ```sh
+   git clone https://github.com/jomorespi/smart-app-folders.git
+   cd smart-app-folders
+   ```
 
-If GNOME does not detect it immediately, log out and back in.
+2. Compile the GSettings schema and create the extension package:
+
+   ```sh
+   glib-compile-schemas schemas
+   gnome-extensions pack --force \
+     --schema=schemas/org.gnome.shell.extensions.smart-app-folders.gschema.xml .
+   ```
+
+3. Install the package for your user account:
+
+   ```sh
+   gnome-extensions install --force smart-app-folders@jomorespi.shell-extension.zip
+   ```
+
+4. Enable the extension:
+
+   ```sh
+   gnome-extensions enable smart-app-folders@jomorespi
+   ```
+
+5. If GNOME does not detect the extension immediately, log out and back in.
 
 ## Configuration
 
