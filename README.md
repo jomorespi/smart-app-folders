@@ -30,7 +30,7 @@ Clone this repository:
 
 ```sh
 git clone https://github.com/jomorespi/smart-app-folders.git
-cd <repository>
+cd smart-app-folders
 ```
 
 Install the extension in your user account and compile its GSettings schema:
