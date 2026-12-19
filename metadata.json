@@ -1,0 +1,9 @@
+{
+  "name": "Smart App Folders",
+  "description": "Automatically categorizes applications into native GNOME folders",
+  "uuid": "smart-app-folders@jomorespi",
+  "settings-schema": "org.gnome.shell.extensions.smart-app-folders",
+  "shell-version": [
+    "50"
+  ]
+}

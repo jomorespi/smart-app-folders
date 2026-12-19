@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schemalist>
+  <schema id="org.gnome.shell.extensions.smart-app-folders"
+          path="/org/gnome/shell/extensions/smart-app-folders/">
+    <key name="enabled" type="b">
+      <default>true</default>
+      <summary>Organize applications into folders</summary>
+      <description>Automatically group applications in the app grid by category.</description>
+    </key>
+    <key name="categories" type="as">
+      <default>['development', 'games', 'graphics', 'multimedia', 'network', 'office', 'education', 'science', 'settings', 'system', 'utilities']</default>
+      <summary>Application categories</summary>
+      <description>Categories to organize into app grid folders.</description>
+    </key>
+  </schema>
+</schemalist>
