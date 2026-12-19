@@ -27,6 +27,25 @@ Applications without a matching selected category remain in the app grid.
 **Choose one of the following methods**. The extension currently supports GNOME
 Shell 50.
 
+### Install from a GitHub release
+
+1. Open the [latest release](https://github.com/jomorespi/smart-app-folders/releases/latest)
+   and download `smart-app-folders@jomorespi.shell-extension.zip`.
+
+2. Install the downloaded package:
+
+   ```sh
+   gnome-extensions install --force "$HOME/Downloads/smart-app-folders@jomorespi.shell-extension.zip"
+   ```
+
+3. Enable the extension:
+
+   ```sh
+   gnome-extensions enable smart-app-folders@jomorespi
+   ```
+
+4. If GNOME does not detect the extension immediately, log out and back in.
+
 ### Install from a source checkout
 
 1. Clone the repository and enter the project directory:
@@ -77,6 +96,7 @@ Shell 50.
    ```sh
    glib-compile-schemas schemas
    gnome-extensions pack --force \
+     --extra-source=categoryFolders.js \
      --schema=schemas/org.gnome.shell.extensions.smart-app-folders.gschema.xml .
    ```
 
