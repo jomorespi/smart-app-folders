@@ -19,8 +19,33 @@ for GNOME Shell 50 only.
 - Removes its managed folders from the app grid when disabled. Their settings
   are retained, so they can be restored by enabling the extension again.
 
-A category folder is created when at least two eligible applications match it.
-Applications without a matching selected category remain in the app grid.
+A category folder is created even when only one eligible application matches
+it. Applications without a matching selected category remain in the app grid.
+The extension respects applications explicitly assigned to personal or system
+folders and does not add an application to more than one Smart App Folders
+folder.
+
+## Categories
+
+Smart App Folders uses these existing XDG category groups:
+
+| Folder | XDG categories |
+| --- | --- |
+| Programming | Development |
+| Games | Game |
+| Graphics | Graphics |
+| Sound & Video | AudioVideo |
+| Internet | Network |
+| Office | Office |
+| Education | Education |
+| Science | Science |
+| Settings | Settings |
+| System | System |
+| Accessories | Utility |
+
+Category identifiers and folder names are internal configuration values and
+are not translated by app or category switches. GNOME folder names use the
+system desktop-directory translations where available.
 
 ## Installation
 
@@ -59,8 +84,13 @@ Shell 50.
 
    ```sh
    EXTENSION_DIR="$HOME/.local/share/gnome-shell/extensions/smart-app-folders@jomorespi"
+   for po_file in po/*.po; do
+     locale_name="$(basename "$po_file" .po)"
+     mkdir -p "locale/$locale_name/LC_MESSAGES"
+     msgfmt -o "locale/$locale_name/LC_MESSAGES/smart-app-folders.mo" "$po_file"
+   done
    mkdir -p "$EXTENSION_DIR"
-   cp -a categoryFolders.js extension.js metadata.json prefs.js stylesheet.css schemas "$EXTENSION_DIR/"
+   cp -a categoryFolders.js extension.js metadata.json prefs.js stylesheet.css schemas locale "$EXTENSION_DIR/"
    ```
 
 3. Compile the GSettings schema:
@@ -97,6 +127,9 @@ Shell 50.
    glib-compile-schemas schemas
    gnome-extensions pack --force \
      --extra-source=categoryFolders.js \
+     --extra-source=schemas \
+     --podir=po \
+     --gettext-domain=smart-app-folders \
      --schema=schemas/org.gnome.shell.extensions.smart-app-folders.gschema.xml .
    ```
 
@@ -124,6 +157,10 @@ gnome-extensions prefs smart-app-folders@jomorespi
 
 Use the main switch to turn automatic organization on or off, and the category
 switches to choose which folders the extension manages.
+
+When automatic organization is turned off, only folders explicitly registered
+by Smart App Folders are removed from the app grid. Personal folders and folders
+created by other extensions or the system are preserved.
 
 To disable the extension:
 
@@ -153,6 +190,62 @@ View GNOME Shell messages for the current session:
 ```sh
 journalctl --user -f
 ```
+
+Filter diagnostic messages specifically:
+
+```sh
+journalctl --user -f | grep "Smart App Folders"
+```
+
+## Contributing
+
+When reporting an issue, include:
+
+- Your GNOME Shell version.
+- Your Ubuntu or distribution version.
+- Relevant messages beginning with `[Smart App Folders]`.
+- Whether the issue involves personal app folders or manually assigned apps.
+
+Before sending a change, run JavaScript syntax checks, compile the GSettings
+schema, and test the affected behavior in a GNOME Shell session.
+
+## Translations
+
+The preference interface uses the standard GNOME Shell extension gettext
+system. The original English source strings are in `prefs.js`; they are not
+hard-coded translations for other languages.
+
+Translation files belong in `po/`:
+
+```text
+po/
+  smart-app-folders.pot
+  ca.po
+  es.po
+  en.po
+  zh_CN.po
+  hi_IN.po
+  fr.po
+  ar.po
+  bn_IN.po
+  pt.po
+  ru.po
+  ja.po
+  pa_IN.po
+```
+
+To add or update a language, copy the POT template to a PO file and translate
+the `msgstr` values:
+
+```sh
+cp po/smart-app-folders.pot po/ca.po
+```
+
+Then replace the template header with the language metadata and update the
+existing translations as source strings change.
+
+The source-checkout installation instructions require `gettext` (`msgfmt`) to
+compile the PO files.
 
 ## License
 

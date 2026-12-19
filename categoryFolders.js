@@ -160,3 +160,17 @@ export function getFolderNameSettings(rule) {
         translate: true,
     };
 }
+
+export function getMatchingAppIds(
+    applications,
+    rule,
+    assignedAppIds = new Set(),
+    excludedAppIds = new Set()
+) {
+    return applications
+        .filter(app =>
+            !assignedAppIds.has(app.id) &&
+            !excludedAppIds.has(app.id) &&
+            rule.categories.some(category => app.categories.includes(category)))
+        .map(app => app.id);
+}

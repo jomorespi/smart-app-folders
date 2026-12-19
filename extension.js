@@ -16,12 +16,13 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
-import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
+import {Extension, gettext as _} from 'resource:///org/gnome/shell/extensions/extension.js';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import Shell from 'gi://Shell';
 import {
     CATEGORY_FOLDERS,
+    getMatchingAppIds,
     getFolderNameSettings,
     getTranslatedFolderName,
 } from './categoryFolders.js';
@@ -31,9 +32,12 @@ const FOLDER_SETTINGS_SCHEMA = 'org.gnome.desktop.app-folders';
 const FOLDER_SETTINGS_PATH = '/org/gnome/desktop/app-folders/';
 const MANAGED_FOLDER_PREFIX = 'smart-app-folders-';
 const EXTENSION_SETTINGS = 'org.gnome.shell.extensions.smart-app-folders';
+const SYNC_DEBOUNCE_MS = 400;
+const MANAGED_FOLDER_IDS_KEY = 'managed-folder-ids';
 
 export default class SmartAppFoldersExtension extends Extension {
     enable() {
+        this._active = true;
         this._appSystem = Shell.AppSystem.get_default();
         this._settings = this.getSettings(EXTENSION_SETTINGS);
         this._folderSettings = new Gio.Settings({
@@ -43,25 +47,29 @@ export default class SmartAppFoldersExtension extends Extension {
 
         this._installedChangedId =
             this._appSystem.connect('installed-changed', () => {
-                this._scanApplications();
+                this._scheduleSync();
             });
         this._folderSettingsChangedId =
             this._folderSettings.connect('changed::folder-children', () => {
-                this._scanApplications();
+                this._scheduleSync();
             });
         this._preferencesChangedIds = [
-            this._settings.connect('changed::enabled', () => this._scanApplications()),
-            this._settings.connect('changed::categories', () => this._scanApplications()),
+            this._settings.connect('changed::enabled', () => this._scheduleSync()),
+            this._settings.connect('changed::categories', () => this._scheduleSync()),
         ];
 
-        console.log('[Smart App Folders] Extensió activada');
+        this._migrateManagedFolderIds();
+        console.log('[Smart App Folders] Extension enabled');
 
-        this._scanApplications();
+        this._scheduleSync();
     }
 
     disable() {
+        this._active = false;
+        this._cancelPendingSync();
+
         if (this._installedChangedId) {
-            this._appSystem.disconnect(this._installedChangedId);
+            this._appSystem?.disconnect(this._installedChangedId);
             this._installedChangedId = null;
         }
 
@@ -79,10 +87,82 @@ export default class SmartAppFoldersExtension extends Extension {
         this._folderSettings = null;
         this._appSystem = null;
 
-        console.log('[Smart App Folders] Extensió desactivada');
+        console.log('[Smart App Folders] Extension disabled');
+    }
+
+    _scheduleSync() {
+        if (!this._active)
+            return;
+
+        this._cancelPendingSync();
+        this._syncTimerId = GLib.timeout_add(
+            GLib.PRIORITY_DEFAULT,
+            SYNC_DEBOUNCE_MS,
+            () => {
+                this._syncTimerId = null;
+                if (this._active)
+                    this._scanApplications();
+                return GLib.SOURCE_REMOVE;
+            }
+        );
+    }
+
+    _cancelPendingSync() {
+        if (this._syncTimerId) {
+            GLib.source_remove(this._syncTimerId);
+            this._syncTimerId = null;
+        }
+    }
+
+    _migrateManagedFolderIds() {
+        if (!this._folderSettings || !this._settings)
+            return;
+
+        const folderIds = this._folderSettings.get_strv('folder-children');
+        const registered = new Set(
+            this._settings.get_strv(MANAGED_FOLDER_IDS_KEY)
+        );
+        let changed = false;
+
+        for (const folderId of folderIds) {
+            if (!folderId.startsWith(MANAGED_FOLDER_PREFIX) ||
+                registered.has(folderId))
+                continue;
+
+            const rule = CATEGORY_FOLDERS.find(item =>
+                folderId === `${MANAGED_FOLDER_PREFIX}${item.id}`);
+            if (rule && this._isSafelyIdentifiedLegacyFolder(folderId, rule)) {
+                registered.add(folderId);
+                changed = true;
+            }
+        }
+
+        if (changed)
+            this._settings.set_strv(MANAGED_FOLDER_IDS_KEY, [...registered]);
+    }
+
+    _isSafelyIdentifiedLegacyFolder(folderId, rule) {
+        const settings = new Gio.Settings({
+            schema_id: FOLDER_SCHEMA,
+            path: `${FOLDER_SETTINGS_PATH}folders/${folderId}/`,
+        });
+        const categories = settings.get_strv('categories');
+        const name = settings.get_string('name');
+        const matchesCategories =
+            categories.length > 0 &&
+            categories.every(category => rule.categories.includes(category));
+        const matchesName = name === rule.directory ||
+            name === rule.englishName ||
+            rule.legacyNames.includes(name) ||
+            name === getTranslatedFolderName(rule);
+
+        return matchesCategories || matchesName;
     }
 
     _scanApplications() {
+        if (!this._active)
+            return;
+
         const applications = this._appSystem.get_installed();
         const results = [];
 
@@ -111,7 +191,7 @@ export default class SmartAppFoldersExtension extends Extension {
                 });
             } catch (error) {
                 console.error(
-                    `[Smart App Folders] Error llegint una aplicació: ${error}`
+                    `[Smart App Folders] Error reading an application: ${error}`
                 );
             }
         }
@@ -119,22 +199,19 @@ export default class SmartAppFoldersExtension extends Extension {
         results.sort((a, b) => a.name.localeCompare(b.name));
 
         console.log(
-            `[Smart App Folders] Aplicacions detectades: ${results.length}`
+            `[Smart App Folders] Installed applications detected: ${results.length}`
         );
 
         this._syncFolders(results);
-
-        for (const app of results) {
-            console.log(
-                `[Smart App Folders] ${app.name} | ${app.id} | ${app.categories.join(', ')}`
-            );
-        }
     }
 
     _syncFolders(applications) {
         const folderIds = this._folderSettings.get_strv('folder-children');
+        const registeredIds = new Set(
+            this._settings.get_strv(MANAGED_FOLDER_IDS_KEY)
+        );
         const managedIds = new Set(
-            folderIds.filter(id => id.startsWith(MANAGED_FOLDER_PREFIX))
+            folderIds.filter(id => registeredIds.has(id))
         );
         if (!this._settings.get_boolean('enabled')) {
             this._setFolderChildren(folderIds.filter(id => !managedIds.has(id)));
@@ -161,10 +238,11 @@ export default class SmartAppFoldersExtension extends Extension {
                 categories.length > 0;
 
             for (const app of applications) {
-                if (!excludedApps.has(app.id) &&
-                    (folderApps.has(app.id) ||
-                     (reservesCategories &&
-                      categories.some(category => app.categories.includes(category)))))
+                if (folderApps.has(app.id) ||
+                    (!excludedApps.has(app.id) &&
+                     reservesCategories &&
+                     categories.some(category =>
+                         app.categories.includes(category))))
                     reservedAppIds.add(app.id);
             }
         }
@@ -179,26 +257,36 @@ export default class SmartAppFoldersExtension extends Extension {
             if (!selectedCategories.has(rule.id))
                 continue;
 
-            const matchingApps = applications
-                .filter(app => !assignedAppIds.has(app.id) &&
-                    rule.categories.some(category => app.categories.includes(category)))
-                .map(app => app.id);
-
             const folderId = `${MANAGED_FOLDER_PREFIX}${rule.id}`;
-            if (matchingApps.length < 2 && !managedIds.has(folderId))
+            let currentApps = [];
+            let excludedApps = new Set();
+            if (managedIds.has(folderId)) {
+                const settings = new Gio.Settings({
+                    schema_id: FOLDER_SCHEMA,
+                    path: `${FOLDER_SETTINGS_PATH}folders/${folderId}/`,
+                });
+                excludedApps = new Set(settings.get_strv('excluded-apps'));
+                const installedIds = new Set(applications.map(app => app.id));
+                currentApps = settings.get_strv('apps')
+                    .filter(id => installedIds.has(id) && !excludedApps.has(id));
+            }
+
+            const matchingApps = getMatchingAppIds(
+                applications,
+                rule,
+                assignedAppIds,
+                excludedApps
+            );
+            const folderMatches = [...new Set([
+                ...matchingApps,
+                ...currentApps,
+            ])].filter(id => !excludedApps.has(id));
+
+            if (folderMatches.length === 0)
                 continue;
 
-            if (!this._ensureFolder(folderId, rule, applications))
+            if (!this._ensureFolder(folderId, rule, folderMatches))
                 return;
-
-            const settings = new Gio.Settings({
-                schema_id: FOLDER_SCHEMA,
-                path: `${FOLDER_SETTINGS_PATH}folders/${folderId}/`,
-            });
-            const excludedApps = new Set(settings.get_strv('excluded-apps'));
-            const folderMatches = matchingApps.filter(id => !excludedApps.has(id));
-            if (folderMatches.length < 2 && !managedIds.has(folderId))
-                continue;
 
             activeFolders.set(folderId, rule);
             folderMatches.forEach(id => assignedAppIds.add(id));
@@ -212,11 +300,11 @@ export default class SmartAppFoldersExtension extends Extension {
         this._setFolderChildren(updatedFolderIds);
 
         console.log(
-            `[Smart App Folders] Carpetes sincronitzades: ${activeFolders.size}`
+            `[Smart App Folders] Synchronized managed folders: ${activeFolders.size}`
         );
     }
 
-    _ensureFolder(folderId, rule, applications) {
+    _ensureFolder(folderId, rule, folderApps) {
         const settings = new Gio.Settings({
             schema_id: FOLDER_SCHEMA,
             path: `${FOLDER_SETTINGS_PATH}folders/${folderId}/`,
@@ -225,25 +313,18 @@ export default class SmartAppFoldersExtension extends Extension {
         const currentName = settings.get_string('name');
         const isNewFolder = currentName === '';
         const currentCategories = settings.get_strv('categories');
-        const isLegacyFolder = currentCategories.length === 0;
         const currentApps = settings.get_strv('apps');
-        const appCategories = new Map(
-            applications.map(app => [app.id, app.categories])
-        );
-        const preservedApps = isLegacyFolder
-            ? currentApps.filter(id =>
-                !appCategories.get(id)?.some(category =>
-                    rule.categories.includes(category)))
-            : currentApps;
+        const excludedApps = new Set(settings.get_strv('excluded-apps'));
+        const updatedApps = folderApps.filter(id => !excludedApps.has(id));
 
         const updates = [];
         const {name: folderName, translate} = getFolderNameSettings(rule);
         if (isNewFolder || currentCategories.length === 0) {
             updates.push(['categories', rule.categories]);
         }
-        if (isNewFolder || preservedApps.length !== currentApps.length ||
-            preservedApps.some((id, index) => id !== currentApps[index])) {
-            updates.push(['apps', preservedApps]);
+        if (updatedApps.length !== currentApps.length ||
+            updatedApps.some((id, index) => id !== currentApps[index])) {
+            updates.push(['apps', updatedApps]);
         }
 
         const isDefaultName = currentName === rule.directory ||
@@ -275,12 +356,28 @@ export default class SmartAppFoldersExtension extends Extension {
                 !settings.set_value(key, variant)) {
                 settings.revert();
                 console.error(
-                    `[Smart App Folders] No s’ha pogut actualitzar la carpeta ${folderId} (${key})`
+                    `[Smart App Folders] Could not update folder ${folderId} (${key})`
                 );
                 return false;
             }
         }
         settings.apply();
+
+        const registeredIds = new Set(
+            this._settings.get_strv(MANAGED_FOLDER_IDS_KEY)
+        );
+        if (!registeredIds.has(folderId)) {
+            registeredIds.add(folderId);
+            if (!this._settings.set_strv(
+                MANAGED_FOLDER_IDS_KEY,
+                [...registeredIds]
+            )) {
+                console.error(
+                    `[Smart App Folders] Could not register managed folder ${folderId}`
+                );
+                return false;
+            }
+        }
 
         return true;
     }
@@ -294,7 +391,7 @@ export default class SmartAppFoldersExtension extends Extension {
         if (!this._folderSettings.is_writable('folder-children') ||
             !this._folderSettings.set_strv('folder-children', folderIds)) {
             console.error(
-                '[Smart App Folders] No s’han pogut desar les carpetes a GNOME'
+                '[Smart App Folders] Could not update GNOME app folders'
             );
         }
     }
@@ -304,8 +401,11 @@ export default class SmartAppFoldersExtension extends Extension {
             return;
 
         const folderIds = this._folderSettings.get_strv('folder-children');
+        const registeredIds = new Set(
+            this._settings?.get_strv(MANAGED_FOLDER_IDS_KEY) ?? []
+        );
         this._setFolderChildren(
-            folderIds.filter(id => !id.startsWith(MANAGED_FOLDER_PREFIX))
+            folderIds.filter(id => !registeredIds.has(id))
         );
     }
 }

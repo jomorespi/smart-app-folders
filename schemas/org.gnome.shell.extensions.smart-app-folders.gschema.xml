@@ -12,5 +12,10 @@
       <summary>Application categories</summary>
       <description>Categories to organize into app grid folders.</description>
     </key>
+    <key name="managed-folder-ids" type="as">
+      <default>[]</default>
+      <summary>Managed app folder identifiers</summary>
+      <description>Identifiers of app-grid folders owned by Smart App Folders.</description>
+    </key>
   </schema>
 </schemalist>

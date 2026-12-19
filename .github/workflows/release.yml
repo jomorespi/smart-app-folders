@@ -18,10 +18,15 @@ jobs:
       - name: Build extension package
         run: |
           sudo apt-get update
-          sudo apt-get install --yes libglib2.0-bin zip
+          sudo apt-get install --yes libglib2.0-bin gettext zip
           glib-compile-schemas schemas
+          for po_file in po/*.po; do
+            locale_name="$(basename "${po_file}" .po)"
+            mkdir -p "locale/${locale_name}/LC_MESSAGES"
+            msgfmt -o "locale/${locale_name}/LC_MESSAGES/smart-app-folders.mo" "${po_file}"
+          done
           zip -r "smart-app-folders@jomorespi.shell-extension.zip" \
-            metadata.json categoryFolders.js extension.js prefs.js stylesheet.css schemas/
+            metadata.json categoryFolders.js extension.js prefs.js stylesheet.css schemas/ locale/
 
       - name: Create GitHub release
         env:

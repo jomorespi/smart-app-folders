@@ -1,19 +1,18 @@
 import Adw from 'gi://Adw';
-
-import {ExtensionPreferences} from
+import {ExtensionPreferences, gettext as _} from
     'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
-import {CATEGORY_FOLDERS, getTranslatedFolderName} from './categoryFolders.js';
+import {CATEGORY_FOLDERS} from './categoryFolders.js';
 
 export default class SmartAppFoldersPreferences extends ExtensionPreferences {
     fillPreferencesWindow(window) {
         const settings = this.getSettings();
         const page = new Adw.PreferencesPage();
         const generalGroup = new Adw.PreferencesGroup({
-            title: 'Organization',
+            title: _('Organization'),
         });
         const enabledRow = new Adw.SwitchRow({
-            title: 'Organize the app grid automatically',
-            subtitle: 'Turn this off to remove managed folders from the app grid.',
+            title: _('Organize the app grid automatically'),
+            subtitle: _('Turn this off to remove managed folders from the app grid.'),
         });
         enabledRow.active = settings.get_boolean('enabled');
         enabledRow.connect('notify::active', () => {
@@ -23,13 +22,13 @@ export default class SmartAppFoldersPreferences extends ExtensionPreferences {
         page.add(generalGroup);
 
         const categoriesGroup = new Adw.PreferencesGroup({
-            title: 'Categories',
-            description: 'Choose which application categories get a folder.',
+            title: _('Categories'),
+            description: _('Choose which application categories get a folder.'),
         });
         const selectedCategories = new Set(settings.get_strv('categories'));
 
         for (const category of CATEGORY_FOLDERS) {
-            const title = getTranslatedFolderName(category);
+            const title = _(category.englishName);
             const row = new Adw.SwitchRow({title});
             row.active = selectedCategories.has(category.id);
             row.connect('notify::active', () => {
