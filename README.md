@@ -26,11 +26,10 @@ Applications without a matching selected category remain in the app grid.
 
 ### Install from a source checkout
 
-Clone this repository, replacing `<your-username>` and `<repository>` with the
-GitHub account and repository name:
+Clone this repository:
 
 ```sh
-git clone https://github.com/<your-username>/<repository>.git
+git clone https://github.com/jomorespi/smart-app-folders.git
 cd <repository>
 ```
 
