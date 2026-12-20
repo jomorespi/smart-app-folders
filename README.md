@@ -9,6 +9,8 @@ on Ubuntu 26 with GNOME Shell 50**. Other GNOME Shell versions and
 distributions have not been tested; the extension currently declares support
 for GNOME Shell 50 only.
 
+![GNOME app grid with Smart App Folders](screenshot.png)
+
 ## Features
 
 - Creates native app-grid folders for selected application categories.
